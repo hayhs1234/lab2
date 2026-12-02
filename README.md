@@ -1,43 +1,50 @@
-# RoomBook — starter cho slot 3 & 4
+# RoomBook — MVP (React + Node.js API + PostgreSQL / Supabase)
 
-React + TypeScript + Vite. Điểm xuất phát tương tự sinh viên: có web giới thiệu ý tưởng và lịch minh họa; chưa có backend/database/nghiệp vụ đặt phòng.
+Ứng dụng tra cứu và đặt phòng học nhóm với đầy đủ luồng thật:
+- **Auth**: Đăng ký / Đăng nhập bằng Email + Mật khẩu, xác thực JWT trên server.
+- **Xem lịch & Đặt phòng**: Lọc theo phòng và ngày, khung giờ `07:00 – 21:00` (`Asia/Ho_Chi_Minh`), bước `30 phút` (`[start, end)`), tối đa 4 giờ/lượt, chặn đặt quá khứ.
+- **Chống trùng đồng thời**: PostgreSQL `EXCLUDE USING gist` (`tstzrange(start_at, end_at, '[)')`) chặn trùng tuyệt đối ở tầng DB (`409 Conflict` khi chồng chéo; cho phép hai lịch liền kề).
+- **Lịch của tôi & Quyền sở hữu**: Xem lịch `active` / `cancelled`; chỉ chủ lịch được hủy (`active` → `cancelled`, người khác gọi API bị chặn `403 Forbidden`); khung giờ đã hủy được đặt lại ngay.
 
-## Chạy trên máy
+## Cài đặt Database trên Supabase (PostgreSQL)
+
+1. Tạo project mới trên [Supabase](https://supabase.com/).
+2. Mở **SQL Editor** trên Supabase Dashboard, chạy lần lượt:
+   - `server/db/schema.sql` (bật `pgcrypto` + `btree_gist`, tạo bảng `users`, `rooms`, `bookings` và ràng buộc chống trùng `ex_bookings_no_overlap`).
+   - `server/db/seed.sql` (thêm 3 phòng A, B, C).
+3. Vào **Project Settings → Database → Connection string (URI)** để lấy `DATABASE_URL`.
+
+## Chạy trên máy (Local)
+
+### 1. Chạy Backend (`server/`)
+Sao chép `server/.env.example` thành `server/.env`, điền `DATABASE_URL` (Supabase hoặc PostgreSQL local) và `JWT_SECRET`, sau đó:
 
 ```powershell
-cd D:\FPT\project\project_demo_slot_3_4
+cd server
 npm install
 npm run dev
 ```
 
-Mở URL Local do Vite in ra. Dùng Node đáp ứng engines của Vite trong node_modules/vite/package.json. Đã có package-lock.json để tái lập dependencies bằng npm ci.
+API mặc định chạy tại `http://localhost:4000`.
 
-- npm run build: kiểm tra TypeScript, tạo dist.
-- npm run lint: kiểm tra mã nguồn.
-- npm run preview: xem bản build.
+### 2. Chạy Frontend (thư mục gốc)
+```powershell
+npm install
+npm run dev
+```
 
-## Đã có / chưa có
+Mở URL Vite (mặc định `http://localhost:5173`). Vite tự proxy `/api` sang `http://localhost:4000`.
 
-Đã có: tổng quan, 6 chức năng dự kiến, lịch mẫu 02/12/2026 với 3 phòng và bộ lọc, lộ trình và 5 prompt sao chép, giao diện mobile.
+## Kiểm thử & Xác minh
+- Frontend lint & build: `npm run lint` và `npm run build`
+- Backend build & test tích hợp + concurrency (cần `DATABASE_URL` trỏ tới PostgreSQL/Supabase đã chạy `schema.sql` + `seed.sql`):
+  ```powershell
+  cd server
+  npm run build
+  npm test
+  ```
 
-Chưa có: đăng nhập, API, database, tạo/hủy lịch, chống trùng, kiểm tra quyền, lưu dữ liệu thật, Skill/Plugin/MCP, CI/CD và hosting. Lịch mẫu xuất hiện sau reload vì là hằng số trong code; đây không phải bằng chứng persistence.
-
-Nút đặt phòng chỉ giải thích phạm vi bài thực hành. Không cần tài khoản/key/biến môi trường. Font tải từ Google Fonts, có font hệ thống dự phòng.
-
-## Học liệu
-
-1. [Project brief](docs/01-project-brief.md)
-2. [Kịch bản giảng viên](docs/02-teaching-guide.md)
-3. [Prompt từng chặng](docs/03-prompt-playbook.md)
-4. [Mẫu đặc tả slot 3](docs/04-spec-template.md)
-5. [Checklist slot 4](docs/05-verification-checklist.md)
-
-## Cấu trúc
-
-- src/App.tsx: giao diện và tương tác minh họa.
-- src/data.ts: phòng, lịch mẫu, chức năng và prompt.
-- src/App.css: bố cục, responsive, minh họa bằng CSS.
-- src/index.css: kiểu chung.
-- docs/: học liệu; mẫu đặc tả để trống cho lớp làm.
-
-Giữ một bản starter trước khi demo. Bản này chưa là đáp án slot 4. Công nghệ backend/database/xác thực sẽ được giảng viên chốt khi triển khai.
+## Deploy
+- **Database**: Supabase PostgreSQL.
+- **Backend (`server/`)**: Deploy lên Render / Railway / Fly.io với các biến môi trường `DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `CORS_ORIGIN`.
+- **Frontend**: Deploy lên Vercel / Netlify với biến môi trường `VITE_API_URL` trỏ tới URL Backend.
